@@ -37,7 +37,7 @@ async def async_migrate_entry(hass, entry: config_entries.ConfigEntry) -> bool:
         supply: str = entry.data.get("supplyNumber", "")
         tax: str = entry.data.get("taxNumber", "")
 
-        # Έλεγχος ύπαρξης φωτοβολταϊκών
+        # Έλεγχος ύπαρξης φωτοβολταϊκών (παραγωγή ή έγχυση)
         curves = await validate_credentials(
             hass,
             token,
@@ -45,6 +45,14 @@ async def async_migrate_entry(hass, entry: config_entries.ConfigEntry) -> bool:
             tax,
             ATTR_PRODUCTION,
         )
+        if not curves:
+            curves = await validate_credentials(
+                hass,
+                token,
+                supply,
+                tax,
+                ATTR_INJECTION,
+            )
         has_pv = bool(curves)
 
         # Προσθήκη has_pv & migrated_flag στα options

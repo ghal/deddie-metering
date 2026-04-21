@@ -12,6 +12,7 @@ from .helpers.translate import translate
 from .api.detection import detect_pv
 from .const import (
     DEFAULT_PV_THRESHOLD,
+    DEFAULT_INITIAL_DAYS,
     ATTR_CONSUMPTION,
     ATTR_PRODUCTION,
     ATTR_INJECTION,
@@ -192,6 +193,7 @@ class DeddieDataUpdateCoordinator(DataUpdateCoordinator):
         gap = (now - last) if last else timedelta.max
         label = "Περιοδική ενημέρωση κατανάλωσης"
         if gap > timedelta(days=365):
+            start = last if last else self._get_fallback_start()
             _LOGGER.info(
                 "Παροχή %s: <Περιοδική ενημέρωση κατανάλωσης> "
                 "Εντοπίστηκε κενό δεδομένων για %d ημέρες. "
@@ -204,7 +206,7 @@ class DeddieDataUpdateCoordinator(DataUpdateCoordinator):
                 self._token,
                 self._supply,
                 self._tax,
-                last,
+                start,
                 now,
                 label,
                 60,
@@ -236,12 +238,25 @@ class DeddieDataUpdateCoordinator(DataUpdateCoordinator):
                 self.hass, self._entry, self._token, self._supply, self._tax
             )
 
+    def _get_fallback_start(self) -> datetime:
+        """Επιστρέφει την initial_time από το config entry ή DEFAULT_INITIAL_DAYS πριν."""
+        initial_time_str = self._entry.options.get("initial_time", "")
+        if initial_time_str:
+            try:
+                return dt_util.as_local(
+                    datetime.strptime(initial_time_str, "%d/%m/%Y")
+                )
+            except ValueError:
+                pass
+        return dt_util.now() - timedelta(days=DEFAULT_INITIAL_DAYS)
+
     # Χρησιμοποιείται στο Βήμα (D) -> 3ο τμήμα
     async def _update_production(self, now: datetime) -> None:
         last = await load_last_update(self.hass, self._supply, key=ATTR_PRODUCTION)
         gap = (now - last) if last else timedelta.max
         label = "Περιοδική ενημέρωση παραγωγής"
         if gap > timedelta(days=365):
+            start = last if last else self._get_fallback_start()
             _LOGGER.info(
                 "Παροχή %s: <Περιοδική ενημέρωση παραγωγής> "
                 "Εντοπίστηκε κενό δεδομένων για %d ημέρες. "
@@ -254,7 +269,7 @@ class DeddieDataUpdateCoordinator(DataUpdateCoordinator):
                 self._token,
                 self._supply,
                 self._tax,
-                last,
+                start,
                 now,
                 label,
                 60,
@@ -285,6 +300,7 @@ class DeddieDataUpdateCoordinator(DataUpdateCoordinator):
         gap = (now - last) if last else timedelta.max
         label = "Περιοδική ενημέρωση έγχυσης"
         if gap > timedelta(days=365):
+            start = last if last else self._get_fallback_start()
             _LOGGER.info(
                 "Παροχή %s: <Περιοδική ενημέρωση έγχυσης> "
                 "Εντοπίστηκε κενό δεδομένων για %d ημέρες. "
@@ -297,7 +313,7 @@ class DeddieDataUpdateCoordinator(DataUpdateCoordinator):
                 self._token,
                 self._supply,
                 self._tax,
-                last,
+                start,
                 now,
                 label,
                 60,
@@ -324,6 +340,8 @@ class DeddieDataUpdateCoordinator(DataUpdateCoordinator):
 
     # Χρησιμοποιείται ως βοηθητική στο Βήμα (D) στο 5ο τμήμα
     async def _maybe_warn_on_pv_gap(self, latest) -> None:
+        if latest is None:
+            return
         # Έλεγχος συνεχόμενων ημερών χωρίς παραγωγή
         now = dt_util.now().date()
         last = latest.date()

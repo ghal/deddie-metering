@@ -9,6 +9,7 @@ from .client import validate_credentials
 from ..const import (
     CONF_HAS_PV,
     ATTR_PRODUCTION,
+    ATTR_INJECTION,
     DEFAULT_PV_INTERVAL,
     ATTR_PV_DETECTION,
 )
@@ -48,9 +49,13 @@ async def detect_pv(
 
     await save_last_pv_check(hass, supply, now)
 
-    # Dry-run κλήση στο API για έλεγχο φωτοβολταϊκών
+    # Dry-run κλήση στο API για έλεγχο φωτοβολταϊκών (παραγωγή ή έγχυση)
     try:
         curves = await validate_credentials(hass, token, supply, tax, ATTR_PRODUCTION)
+        if not curves:
+            curves = await validate_credentials(
+                hass, token, supply, tax, ATTR_INJECTION
+            )
         has_pv = bool(curves)
 
         if has_pv:

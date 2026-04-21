@@ -159,17 +159,16 @@ class DeddieConfigFlow(
                     },
                 )
 
-        # 4) Auto-detect Φωτοβολταϊκών
+        # 4) Auto-detect Φωτοβολταϊκών (παραγωγή ή έγχυση)
         try:
-            has_pv = bool(
-                await validate_credentials(
-                    self.hass,
-                    token,
-                    supply,
-                    tax,
-                    "produced",
-                )
+            curves = await validate_credentials(
+                self.hass, token, supply, tax, "produced"
             )
+            if not curves:
+                curves = await validate_credentials(
+                    self.hass, token, supply, tax, "injected"
+                )
+            has_pv = bool(curves)
         except Exception:
             has_pv = False
 
